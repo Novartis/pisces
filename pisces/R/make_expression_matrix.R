@@ -290,14 +290,19 @@ Summarize <- function(txi, tx2gene, annotation, args, metadata, species) {
         return(y[[3]])
         }
     
-    message(paste("Excluding", length(ribo.genes), "ribosomal genes from TMM scaling factor calulation."))
+    message(paste("Excluding", length(ribo.genes), "ribosomal genes from TMM scaling factor calculation."))
     failing.quartile.filter <- which(apply(scaled_df[, abundance.cols, drop=F], 1, first_quartile) < 
       as.numeric(args[["quartile-expression"]]))
     message(paste(length(failing.quartile.filter), "genes failing --quartile-expression cutoff"))
-    if (is.character(args[["--exclude-genes"]])) {
-      exclusion.list <- which(!(scaled_df[, "symbol"] %in% args[["--exclude-genes"]]))
-      message(paste("Excluding", args[["--exclude-genes"]], "from TMM scaling factor calulation."))
-      message(paste(length(exclusion.list), "genes in --exclude-genes list"))
+    exclude.genes <- args[["--exclude-genes"]]
+    if (is.list(exclude.genes)) {
+      exclude.genes <- unlist(exclude.genes, use.names = FALSE)
+    }
+    exclude.genes <- exclude.genes[!is.na(exclude.genes) & nzchar(exclude.genes)]
+    if (is.character(exclude.genes) && length(exclude.genes) > 0) {
+      exclusion.list <- which(scaled_df[, "symbol"] %in% exclude.genes)
+      message(paste("Excluding", length(exclusion.list), "genes supplied with --exclude-genes from TMM scaling factor calculation."))
+      message(paste("Genes matched:", paste(unique(scaled_df[exclusion.list, "symbol"]), collapse = ", ")))
     } else {
       exclusion.list <- c()
     }
