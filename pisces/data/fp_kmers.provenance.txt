@@ -1,0 +1,27 @@
+Fingerprint k-mer panel provenance
+==================================
+
+Assay: 226 SNP loci (4 k-mers each) + 12 species/strand detection loci
+(2 k-mers each), used by pisces/scripts/kmer_counts_to_fingerprint_strand_and_pcthuman.py.
+
+Reference build: GRCh38/hg38. The SNP coordinates in fp_kmers.txt were lifted
+from the original GRCh37/hg19 panel on 2026-11-28 with UCSC liftOver and
+hg19ToHg38.over.chain.gz (md5 35887f73fe5e2231656504d1f6430900,
+https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/).
+
+Validation:
+- All 226 SNP loci mapped to hg38 with the '+' chain orientation.
+- hg19 reference alleles were checked against the hg19 reference sequence for
+  all 226 loci (226/226 match).
+- hg38 reference alleles were checked against the hg38 reference sequence:
+  224/226 loci keep REF/ALT order; 2 loci (19:44477158 and 8:142658232) had
+  alleles swapped so that the k-mer pair matching the hg38 reference is
+  emitted as REF.
+- k-mer sequences themselves are unchanged by the liftover.
+- The 12 detection loci are species/strand discriminators and never appear in
+  the output VCF; their coordinates were left unchanged (chromosome naming was
+  normalized to match the rest of the file).
+
+The VCF header lengths and ##reference in
+pisces/scripts/kmer_counts_to_fingerprint_strand_and_pcthuman.py were updated
+to GRCh38 accordingly.
