@@ -15,4 +15,13 @@ renv::consent(provided = TRUE)
 renv::install("BiocManager")
 options(repos = BiocManager::repositories())
 renv::hydrate(packages=renv::dependencies()$Package)
-renv::snapshot()
+# Writing the lockfile is optional housekeeping; package installation has
+# already succeeded at this point. Some Bioconductor setups fail renv's
+# snapshot pre-flight validation (e.g. "required package(s) not installed:
+# BiocVersion"), which should not make pisces_dependencies fail.
+tryCatch(
+  renv::snapshot(prompt = FALSE),
+  error = function(e) {
+    message("Could not write renv.lock (continuing): ", conditionMessage(e))
+  }
+)
