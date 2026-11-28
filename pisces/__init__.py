@@ -62,7 +62,10 @@ def install_r_dependencies():
         'Rscript',
         os.path.join(find_data_directory(), 'R/set_up_dependencies.R')
     ]
-    call(cmd)
+    return_code = call(cmd)
+    if return_code != 0:
+        raise RuntimeError(
+            "R dependency installation failed with exit code %s" % return_code)
 
 def install_dependencies():
     install_salmon()
@@ -185,7 +188,7 @@ def fingerprint_sample(args, fastq_1, fastq_2, data_dir, output_dir,
         logging.info("Making VCF")
     stats_file = os.path.join(output_dir, sample_name + '.pct_human_mouse')
     cmd = [
-        'python',
+        sys.executable,
         os.path.join(
             data_dir,
             'scripts/kmer_counts_to_fingerprint_strand_and_pcthuman.py'),
@@ -203,6 +206,11 @@ def fingerprint_sample(args, fastq_1, fastq_2, data_dir, output_dir,
     logging.debug("Fingerprint command: %s", ' '.join(cmd))
     p3 = Popen(cmd, stderr=PIPE)
     _, err3 = p3.communicate()
+    if p3.returncode != 0:
+        logging.error("Fingerprint generation failed: %s",
+                      err3.decode(errors='replace'))
+        raise RuntimeError(
+            "Fingerprint generation failed with exit code %s" % p3.returncode)
     strand = None
     species = None
     with open(stats_file) as stats:
@@ -265,6 +273,9 @@ def run_salmon(fastq_1, fastq_2, index_dir_path, threads, libtype, output_dir,
             logging.info(line.rstrip())
         else:
             logging.debug(line)
+    if p.wait() != 0:
+        raise RuntimeError(
+            "salmon quantitation failed with exit code %s" % p.returncode)
 
 
 def find_salmon_binary(data_dir):

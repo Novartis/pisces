@@ -1,4 +1,5 @@
 import os
+import sys
 import logging
 import pisces
 import time
@@ -116,17 +117,22 @@ def run(args, unknown_args):
                 args=(fq2[0], output_dir, sample_name + '_2'))
             p2.start()
     
+    strand = None
+    species = None
     try:
         strand, species = pisces.fingerprint_sample(
             args, fq1, fq2, data_dir, output_dir, sample_name)
     except RuntimeError:
-        if not args.sample_type or not args.libtype:
-            logging.error("Genotyping failed: please specify --sample-type and --libtype parameters manually.")
-            logging.error("Running salmon with --libtype A")
-            libtype = 'A'
+        logging.error(
+            "Genotyping failed: specify --sample-type and --libtype manually to continue.")
+        if not (args.sample_type and args.libtype):
+            sys.exit(1)
 
     if args.libtype:
         libtype = args.libtype
+    elif strand is None:
+        # Genotyping failed but the user supplied overrides above; default to unstranded.
+        libtype = 'A'
     elif strand > 95 and fq2:
         libtype = 'ISF'
     elif strand < 5 and fq2:
@@ -137,17 +143,29 @@ def run(args, unknown_args):
         libtype = 'SF'
     elif strand < 5 and not fq2:
         libtype = 'SR'
-    elif strand < 95 and strand > 5 and not fq2:
+    else:
         libtype = 'U'
 
     if args.sample_type:
         sample_type = args.sample_type
+    elif species is None:
+        sys.exit(1)
     elif species > 99:
         sample_type = 'mouse'
     elif species < 1:
         sample_type = 'human'
+    elif 'human-mouse' in args.conf:
+        sample_type = 'human-mouse'
     else:
-        sample_type = 'xeno'
+        raise RuntimeError(
+            "Mixed human/mouse sample detected, but no 'human-mouse' sample type "
+            "is defined in %s. Specify --sample-type manually." % args.config)
+
+    if sample_type not in args.conf:
+        raise RuntimeError(
+            "Sample type '%s' is not defined in %s. Available sample types: %s" % (
+                sample_type, args.config,
+                ', '.join(sorted(args.conf.keys()))))
 
     if not args.no_salmon:
         logging.info("Starting Salmon quantitation...")
@@ -170,8 +188,12 @@ def run(args, unknown_args):
 
     if not args.no_fastqp:
         p1.join()
+        if p1.exitcode != 0:
+            raise RuntimeError("Read-level QC failed for the first read file.")
         if fq2:
             p2.join()
+            if p2.exitcode != 0:
+                raise RuntimeError("Read-level QC failed for the second read file.")
 
     logging.info("Analysis complete in %s seconds.",
                  str(time.time() - start_time))

@@ -102,7 +102,7 @@ def main():
         print(
             "--fp-kmers and --kmer-counts-first-read are all required options.  Run with -h for help",
             file=sys.stderr)
-        return
+        sys.exit(2)
     fh = open(opts.fp_kmers)
     loc2kmerlist = {}
     kmer2count = {}

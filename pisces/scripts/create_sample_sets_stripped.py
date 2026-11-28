@@ -102,7 +102,7 @@ def main():
         print(
             "at least one vcf file is required; see usage with -h",
             file=sys.stderr)
-        sys.exit(0)
+        sys.exit(1)
     if not opts.hetrate_out:
         hetrateout = None
     else:
@@ -145,7 +145,7 @@ def main():
                 vcfname,
                 "is not a unique vcf name. Please assign a unique name to each vcf file, or none at all.  Aborting.",
                 file=sys.stderr)
-            sys.exit(0)
+            sys.exit(1)
         else:
             vcfnames.append(vcfname)
         vcf = open(vcffile)
@@ -164,7 +164,7 @@ def main():
                     ":",
                     samp,
                     file=sys.stderr)
-                sys.exit(0)
+                sys.exit(1)
             temp.add(samp)
         print(
             "...loaded",

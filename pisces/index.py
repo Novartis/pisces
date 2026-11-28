@@ -24,7 +24,7 @@ def build_index(args, unknown_args):
     from urllib.parse import urlparse, quote
     from urllib.request import urlopen
     from shutil import copyfileobj
-    from subprocess import Popen, PIPE, call, CalledProcessError
+    from subprocess import Popen, PIPE, call, check_call, CalledProcessError
 
     if args.debug:
         log_level = logging.DEBUG
@@ -90,7 +90,7 @@ def build_index(args, unknown_args):
                                     if fasta.path.endswith('gz'):
                                         logging.info("Decompressing %s",
                                                      fasta.geturl())
-                                        call(
+                                        check_call(
                                             ' '.join([
                                                 'gzip -dc', _fasta_local_path,
                                                 '>',
@@ -141,7 +141,7 @@ def build_index(args, unknown_args):
                                     if fasta.path.endswith('gz'):
                                         logging.info("Decompressing %s",
                                                      fasta.geturl())
-                                        call(
+                                        check_call(
                                             ' '.join([
                                                 'gzip -dc', _fasta_local_path,
                                                 '>',
@@ -231,7 +231,7 @@ def build_index(args, unknown_args):
                                     if gtf.path.endswith('gz'):
                                         logging.info("Decompressing %s",
                                                      gtf.geturl())
-                                        call(
+                                        check_call(
                                             ' '.join([
                                                 'gzip -dc', _gtf_local_path,
                                                 '>',
