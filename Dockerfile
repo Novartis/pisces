@@ -35,8 +35,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN Rscript -e "install.packages('renv', repos='https://cloud.r-project.org')"
 
 # Install PISCES, bundled salmon, and the R analysis dependencies.
+# Ubuntu 22.04 ships an old pip/setuptools; upgrade them so setuptools_scm's
+# PEP 517 metadata generation works.
 RUN ln -s /usr/bin/python3 /usr/bin/python \
-    && pip3 install --no-cache-dir -e . \
+    && python3 -m pip install --no-cache-dir --upgrade pip setuptools wheel vcs_versioning \
+    && python3 -m pip install --no-cache-dir -e . \
     && pisces --version \
     && pisces_dependencies
 
