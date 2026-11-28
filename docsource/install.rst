@@ -21,8 +21,9 @@ Testing your PISCES installation
 
 .. code:: shell
 
-	# run the python module unit tests
-	$ python -m tox
+	# install the test runner and run the unit tests
+	$ pip install pytest
+	$ python -m pytest
 
 .. note::
 

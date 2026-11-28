@@ -24,6 +24,8 @@ setup(
         "License :: OSI Approved :: Apache Software License",
         "Environment :: Console", "Intended Audience :: Science/Research",
         "Natural Language :: English", "Operating System :: Unix",
-        "Programming Language :: Python :: 3.9",
+        "Programming Language :: Python :: 3.10",
+        "Programming Language :: Python :: 3.11",
+        "Programming Language :: Python :: 3.12",
         "Topic :: Scientific/Engineering :: Bio-Informatics"
     ])

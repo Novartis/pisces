@@ -7,3 +7,6 @@ dist
 docs
 *.egg-info
 .vscode/settings.json
+
+.venv/
+docsource/_build/

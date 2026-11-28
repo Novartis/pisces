@@ -40,6 +40,8 @@ extensions = [
     'sphinxcontrib.programoutput'
 ]
 
+bibtex_bibfiles = ['references.bib']
+
 graphviz_output_format = 'png'
 
 # Add figure and table numbers for captions
