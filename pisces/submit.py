@@ -99,12 +99,18 @@ def create_job_scripts(sample_metadata, config, max_memory, max_runtime, metadat
 def submit_local(metadata, config, max_memory, max_runtime, unknown_args, dry_run=False, working_dir=None, debug=False):
     sample_metadata = pd.read_csv(metadata)
     scripts = [s[0] for s in create_job_scripts(sample_metadata, config, max_memory, max_runtime, metadata, unknown_args, working_dir)]
+    failures = 0
     with tqdm(total=len(scripts), leave=False, unit='jobs run', unit_scale=True, position=0) as jobs_run:
         for script in scripts:
             p = Popen(['/bin/sh', script], shell=True)
-            p.wait()
+            if p.wait() != 0:
+                failures += 1
+                logging.error("Job failed: %s", script)
             jobs_run.update(1)
-            
+    if failures:
+        logging.error("%s of %s local jobs failed.", failures, len(scripts))
+        sys.exit(1)
+
 def submit_drmaa(metadata, config, max_memory, max_runtime, unknown_args, dry_run=False, debug=False, working_dir=None, blocking=True, summarize=True):
     """ args:
                 metadata - open filehandle or bytes buffer

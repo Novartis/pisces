@@ -2,6 +2,7 @@ from pisces import __version__
 from collections import OrderedDict, defaultdict
 from pisces import find_data_directory
 from subprocess import Popen, PIPE, call
+import sys
 
 data_dir = find_data_directory()
 
@@ -105,7 +106,7 @@ def qc_table(args, unknown_args):
             for sample_name, files in sample_directories.items()
         ]
         cmd = [
-            'python',
+            sys.executable,
             os.path.join(data_dir, 'scripts/create_sample_sets_stripped.py'),
             '--pairs-out', args.fingerprint, '--pairs-out-cutoff', '-99999999'
         ]
@@ -116,6 +117,8 @@ def qc_table(args, unknown_args):
         logging.info("Fingerprinting command: %s", ' '.join(cmd))
         p1 = Popen(cmd, stdout=PIPE, stderr=PIPE)
         returncode = p1.wait()
-        if returncode > 0:
-            logging.warn("Fingerprinting failed!")
+        if returncode != 0:
+            logging.warning("Fingerprinting failed!")
+            raise RuntimeError(
+                "Fingerprinting failed with exit code %s" % returncode)
     logging.info("Finished.")

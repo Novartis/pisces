@@ -9,6 +9,7 @@ import shutil
 import json
 import socket
 import re
+import traceback
 import simplesam
 import os.path
 import pisces.run
@@ -62,7 +63,7 @@ def call_Rscript(args, unknown_args):
             config.name
         ]
         cmd.extend(unknown_args)
-        call(cmd)
+        return call(cmd)
 
 def default_species_index(conf):
     """ Return a list of the default index builds for each species defined in args.conf """
@@ -186,9 +187,10 @@ def create_parser(args=None):
         '-t',
         '--sample-type',
         type=str,
+        choices=sorted(conf.keys()),
         help=
         "type of the library (defined in --config file) default=auto, choices: {0:s}".
-        format(str(conf.keys())))
+        format(str(sorted(conf.keys()))))
     optional.add_argument(
         '-i',
         '--salmon-indices',
@@ -206,7 +208,7 @@ def create_parser(args=None):
         '-l',
         '--libtype',
         type=str,
-        choices=('IU', 'ISF', 'ISR', 'A'),
+        choices=('IU', 'ISF', 'ISR', 'A', 'SF', 'SR', 'U'),
         help=
         "library geometry for Salmon (http://salmon.readthedocs.org/en/latest/salmon.html#what-s-this-libtype) default=auto"
     )
@@ -316,10 +318,10 @@ def create_parser(args=None):
     return parser
 
 
-def clean(*args):
-    import sys
+def clean(signum, frame):
+    """Exit with the conventional 128+signal status instead of success."""
     sys.stderr.write("Exiting...")
-    sys.exit(0)
+    sys.exit(128 + signum)
 
 
 def main():
@@ -328,7 +330,15 @@ def main():
 
     parser = create_parser()
     args, unknown_args = parser.parse_known_args()
-    args.func(args, unknown_args)
+    try:
+        return_code = args.func(args, unknown_args)
+    except SystemExit:
+        raise
+    except Exception:
+        traceback.print_exc()
+        sys.exit(1)
+    if isinstance(return_code, int) and return_code != 0:
+        sys.exit(return_code)
 
 
 if __name__ == '__main__':
