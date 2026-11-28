@@ -1,0 +1,13 @@
+# Keep .git: setuptools_scm needs it to determine the package version.
+.venv
+.tox
+.pytest_cache
+.ghcfg
+.liftwork
+docs
+dist
+build
+*.egg-info
+**/__pycache__
+**/*.pyc
+ISSUE_TRIAGE.md

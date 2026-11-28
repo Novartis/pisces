@@ -5,17 +5,40 @@ ARG DEBIAN_FRONTEND=noninteractive
 COPY . /pisces
 WORKDIR /pisces
 
-# Install dependencies for R key
-RUN apt-get update && apt-get install -y gnupg software-properties-common
-# Install R
-RUN apt-key adv --keyserver keyserver.ubuntu.com --recv-keys E298A3A825C0D65DFD57CBB651716619E084DAB9
-RUN add-apt-repository 'deb https://cloud.r-project.org/bin/linux/ubuntu jammy-cran40/'
-RUN apt update
-RUN apt install -y r-base
+# System dependencies:
+# - build-essential/r-base-dev so renv can compile R packages
+# - libtbb2 for the bundled salmon 1.3.0 binary (it links libtbb.so.2)
+# - python3/pip/git for the PISCES install (setuptools_scm needs .git)
+# - common libraries used by Bioconductor/tidyverse R packages
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        gnupg \
+        curl \
+        build-essential \
+        libtbb2 \
+        python3 \
+        python3-pip \
+        git \
+        libcurl4-openssl-dev \
+        libssl-dev \
+        libxml2-dev \
+        libgit2-dev \
+    && curl -fsSL https://cloud.r-project.org/bin/linux/ubuntu/marutter_pubkey.asc \
+        | gpg --dearmor -o /usr/share/keyrings/r-project.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/r-project.gpg] https://cloud.r-project.org/bin/linux/ubuntu jammy-cran40/" \
+        > /etc/apt/sources.list.d/r-project.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends r-base r-base-dev \
+    && rm -rf /var/lib/apt/lists/*
 
-# Install PISCES
-RUN apt-get install -y python3 python3-pip git && ln -s /usr/bin/python3 /usr/bin/python
-RUN pip install -e .
-RUN pisces_dependencies
+# renv is required by pisces/R/set_up_dependencies.R
+RUN Rscript -e "install.packages('renv', repos='https://cloud.r-project.org')"
 
-ENTRYPOINT ["/usr/local/bin/pisces"]
+# Install PISCES, bundled salmon, and the R analysis dependencies.
+RUN ln -s /usr/bin/python3 /usr/bin/python \
+    && pip3 install --no-cache-dir -e . \
+    && pisces --version \
+    && pisces_dependencies
+
+ENTRYPOINT ["pisces"]
+CMD ["--help"]
