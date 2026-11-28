@@ -158,16 +158,14 @@ def fingerprint_sample(args, fastq_1, fastq_2, data_dir, output_dir,
                 [
                     'zgrep', '-F', '-h', '-o', '-f',
                     os.path.join(data_dir, 'data/fp_kmers_col1.txt'),
-                    ' '.join(fastq_1)
-                ],
+                ] + list(fastq_1),
                 stdout=kmers1_out,
                 stderr=PIPE)
             p2 = Popen(
                 [
                     'zgrep', '-F', '-h', '-o', '-f',
                     os.path.join(data_dir, 'data/fp_kmers_col1.txt'),
-                    ' '.join(fastq_2)
-                ],
+                ] + list(fastq_2),
                 stdout=kmers2_out,
                 stderr=PIPE)
             p1.wait()
@@ -178,11 +176,22 @@ def fingerprint_sample(args, fastq_1, fastq_2, data_dir, output_dir,
                 [
                     'zgrep', '-F', '-h', '-o', '-f',
                     os.path.join(data_dir, 'data/fp_kmers_col1.txt'),
-                    ' '.join(fastq_1)
-                ],
+                ] + list(fastq_1),
                 stdout=kmers1_out,
                 stderr=PIPE)
             p1.wait()
+    for process in (p1, p2) if fastq_2 else (p1,):
+        if process.returncode > 1:
+            raise RuntimeError(
+                "k-mer counting failed with exit code %s" % process.returncode)
+    counts_files = [kmers1_outname]
+    if fastq_2:
+        counts_files.append(kmers2_outname)
+    empty = [path for path in counts_files if os.path.getsize(path) == 0]
+    if empty:
+        raise RuntimeError(
+            "No fingerprint k-mers found in FASTQ file(s): %s. "
+            "Check that the input is gzipped and non-empty." % ', '.join(empty))
     logging.info("Kmer counts completed.")
     if not args.no_vcf:
         logging.info("Making VCF")
