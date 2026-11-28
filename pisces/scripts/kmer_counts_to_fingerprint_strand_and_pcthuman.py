@@ -258,6 +258,19 @@ def main():
                     ])
                 ]),
                 file=vcfout)
+    if totmouse + tothuman == 0:
+        print(
+            "No human/mouse fingerprint kmers were found in the input; check that "
+            "the FASTQ is gzipped and contains the fingerprint panel kmers.",
+            file=sys.stderr)
+        sys.exit(2)
+    if (totfirstreadsense + totfirstreadantisense + totsecondreadsense +
+            totsecondreadantisense) == 0:
+        print(
+            "No strand-detection fingerprint kmers were found in the input; check "
+            "that the FASTQ is gzipped and contains the fingerprint panel kmers.",
+            file=sys.stderr)
+        sys.exit(2)
     print("Human reads:", tothuman, file=statsout)
     print("Mouse reads:", totmouse, file=statsout)
     print(

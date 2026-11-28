@@ -17,67 +17,81 @@ except ImportError:
 
 __version__ = version("novartis-pisces")
 
+def _write_env_file(path):
+    """Write a POSIX-shell environment file for generated job scripts."""
+    import re
+    import shlex
+    with open(path, 'w') as handle:
+        for key, value in os.environ.items():
+            if re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', key):
+                handle.write('export %s=%s\n' % (key, shlex.quote(value)))
+
+
+def _row_value(row, column):
+    """Return a metadata cell as a stripped string, or None when blank/missing."""
+    if column not in row.index:
+        return None
+    value = row[column]
+    if pd.isna(value):
+        return None
+    value = str(value).strip()
+    return value or None
+
+
 def _submit_drmaa(args, unknown_args):
     """ Submit multiple 'pisces run' jobs to the cluster using libdrmaa """
 
     if args.local:
-        submit_local(args.metadata, args.config, args.max_memory, args.runtime, unknown_args, args.dry_run, args.debug, args.workdir)
+        submit_local(args.metadata, args.config, args.max_memory, args.runtime, unknown_args, args.dry_run, args.workdir, args.debug)
     else:
         submit_drmaa(args.metadata, args.config, args.max_memory, args.runtime, unknown_args, args.dry_run, args.debug, args.workdir)
 
 def create_job_scripts(sample_metadata, config, max_memory, max_runtime, metadata_file, unknown_args, working_dir, summarize=True):
+    import shlex
     import pisces.cli
-    
+
     logging.info('Creating job templates.')
     if working_dir:
         lock_file = os.path.join(working_dir, '.pisces')
     else:
         lock_file = os.path.join(os.getcwd(), '.pisces')
-    for index, row in sample_metadata.iterrows():
-        sample_id = row['SampleID']
-        fq1 = None
-        fq2 = None
-        sra = None
-        try:
-            fq1 = row['Fastq1']
-        except:
-            sra = row['SRA']
-        try:
-            fq2 = row['Fastq2']
-        except:
-            fq2 = None
+    os.makedirs(lock_file, exist_ok=True)
+    env_file = os.path.join(lock_file, 'env.sh')
+    if not os.path.exists(env_file):
+        _write_env_file(env_file)
+
+    for line_number, (index, row) in enumerate(sample_metadata.iterrows(), start=2):
+        sample_id = _row_value(row, 'SampleID')
+        fq1 = _row_value(row, 'Fastq1')
+        fq2 = _row_value(row, 'Fastq2')
+        sra = _row_value(row, 'SRA')
         if fq2 and not fq1:
             raise RuntimeError("Fastq1 column is mandatory when Fastq2 is populated at row {row} in {csv}.".format(
-                row=str(row + 1), csv=metadata.filename))
-        elif sra and (fq1 or fq2):
+                row=line_number, csv=metadata_file))
+        if sra and (fq1 or fq2):
             raise RuntimeError("SRA column cannot be populated when Fastq1 or Fastq2 are used at row {row} in {csv}.".format(
-                row=str(row + 1), csv=metadata.filename))
+                row=line_number, csv=metadata_file))
         output_dir = row['Directory']
         cmd = ['--config', config, 'run']
         if sra:
-            cmd = cmd + ['-sra']
-            cmd.extend(sra.split(';'))
+            cmd = cmd + ['-sra'] + sra.split(';')
         if fq1:
-            cmd = cmd + ['-fq1']
-            cmd.extend(fq1.split(';'))
+            cmd = cmd + ['-fq1'] + fq1.split(';')
         if fq2:
-            cmd = cmd + ['-fq2']
-            cmd.extend(fq2.split(';'))
-        cmd = cmd + ['-o', output_dir]
-        cmd = cmd + ['-n', sample_id] + unknown_args
+            cmd = cmd + ['-fq2'] + fq2.split(';')
+        cmd = cmd + ['-o', output_dir, '-n', sample_id] + list(unknown_args)
         logging.info('command: %s', cmd)
         logging.info("Created job template for %s", sample_id)
 
-        run_parser = pisces.cli.create_parser()
+        run_parser = pisces.cli.create_parser(cmd)
         run_args, run_unknown_args = run_parser.parse_known_args(cmd)
 
-        submit_script_path = os.path.join(
-            lock_file, "pisces_" + row['SampleID'] + '.sh')
+        submit_script_path = os.path.join(lock_file, "pisces_" + str(sample_id) + '.sh')
         with open(submit_script_path, 'w') as submit_script:
             submit_script.write("#!/bin/sh\n")
-            submit_script.write("cd %s\n" % os.getcwd())
-            submit_script.write("source %s/env.sh\n" % lock_file)
-            submit_script.write("/usr/bin/env python " + pisces.cli.__file__ + ' ' + ' '.join(cmd))
+            submit_script.write("cd %s\n" % shlex.quote(os.getcwd()))
+            submit_script.write(". %s\n" % shlex.quote(env_file))
+            submit_script.write(shlex.join(['pisces'] + [str(part) for part in cmd]) + '\n')
         st = os.stat(submit_script_path)
         os.chmod(submit_script_path, st.st_mode | stat.S_IEXEC)
         logging.info("Created script for %s", sample_id)
@@ -86,23 +100,40 @@ def create_job_scripts(sample_metadata, config, max_memory, max_runtime, metadat
         submit_script_path = os.path.join(lock_file, "pisces_summarize.sh")
         with open(submit_script_path, 'w') as submit_script:
             submit_script.write("#!/bin/sh\n")
-            submit_script.write("cd %s\n" % os.getcwd())
-            submit_script.write("source %s/env.sh\n" % lock_file)
+            submit_script.write("cd %s\n" % shlex.quote(os.getcwd()))
+            submit_script.write(". %s\n" % shlex.quote(env_file))
             cmd = ['--config', config, 'summarize-expression', '-m', metadata_file]
-            submit_script.write("/usr/bin/env python " + pisces.cli.__file__ + ' ' + ' '.join(cmd) + '\n')
+            submit_script.write(shlex.join(['pisces'] + [str(part) for part in cmd]) + '\n')
             cmd = ['--config', config, 'summarize-qc', '-m', metadata_file]
-            submit_script.write("/usr/bin/env python " + pisces.cli.__file__ + ' ' + ' '.join(cmd) + '\n')
+            submit_script.write(shlex.join(['pisces'] + [str(part) for part in cmd]) + '\n')
         st = os.stat(submit_script_path)
         os.chmod(submit_script_path, st.st_mode | stat.S_IEXEC)
         logging.info("Created script for experiment summary")
-    
+
+
 def submit_local(metadata, config, max_memory, max_runtime, unknown_args, dry_run=False, working_dir=None, debug=False):
+    metadata_path = metadata if isinstance(metadata, str) else getattr(metadata, 'name', str(metadata))
     sample_metadata = pd.read_csv(metadata)
-    scripts = [s[0] for s in create_job_scripts(sample_metadata, config, max_memory, max_runtime, metadata, unknown_args, working_dir)]
+    working_dir = working_dir or os.getcwd()
+    lock_file = os.path.join(working_dir, '.pisces')
+    os.makedirs(lock_file, exist_ok=True)
+    env_file = os.path.join(lock_file, 'env.sh')
+    if not os.path.exists(env_file):
+        _write_env_file(env_file)
+
+    scripts = [s[0] for s in create_job_scripts(sample_metadata, config, max_memory, max_runtime, metadata_path, unknown_args, working_dir)]
+    summarize_script = os.path.join(lock_file, 'pisces_summarize.sh')
+    if os.path.exists(summarize_script):
+        scripts.append(summarize_script)
+
     failures = 0
     with tqdm(total=len(scripts), leave=False, unit='jobs run', unit_scale=True, position=0) as jobs_run:
         for script in scripts:
-            p = Popen(['/bin/sh', script], shell=True)
+            if dry_run:
+                logging.info("Would run: /bin/sh %s", script)
+                jobs_run.update(1)
+                continue
+            p = Popen(['/bin/sh', script])
             if p.wait() != 0:
                 failures += 1
                 logging.error("Job failed: %s", script)
@@ -292,7 +323,7 @@ def submit_drmaa(metadata, config, max_memory, max_runtime, unknown_args, dry_ru
         else:
             logging.info("creating .pisces lock file at %s" % lock_file)
             os.makedirs(lock_file)
-            call('export -p > %s/env.sh' % lock_file, shell=True)
+            _write_env_file(os.path.join(lock_file, 'env.sh'))
 
             sample_metadata = pd.read_csv(metadata)
             if not all(

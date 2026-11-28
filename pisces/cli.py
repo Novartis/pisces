@@ -78,7 +78,9 @@ def create_parser(args=None):
     parser = argparse.ArgumentParser(description="PISCES launch script", add_help=False)
     parser.add_argument('--config', type=str, default=os.path.join(data_dir, 'config.json'), help='default=%(default)s')
 
-    pre, _ = parser.parse_known_args()
+    # Honor an explicit argument list (when called programmatically, e.g. from
+    # tests) as well as sys.argv, so --config is resolved consistently.
+    pre, _ = parser.parse_known_args(args)
     conf = json.loads(open(pre.config).read())
     for species, index_conf in conf.items():
         conf[species]["downloads"] = os.path.expandvars(index_conf["downloads"])

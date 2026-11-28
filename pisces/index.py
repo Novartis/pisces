@@ -360,13 +360,17 @@ def build_index(args, unknown_args):
                                     transcripts_fasta.write(fa_seq + '\n')
 
                                 exons = db.children(gene, featuretype='exon', order_by='start')
-                                merged_exons = db.merge(exons, merge_criteria=(mc.seqid, mc.feature_type, mc.overlap_any_inclusive))
+                                # db.merge returns a generator which is consumed by
+                                # interfeatures() below and then needed for the annotation,
+                                # so materialize it first.
+                                merged_exons = list(db.merge(exons, merge_criteria=(mc.seqid, mc.feature_type, mc.overlap_any_inclusive)))
                                 if options["unprocessed_transcripts"]:
                                     introns = db.interfeatures(merged_exons, new_featuretype='intron')
                                     transcripts_fasta.write('>' + "intronic_" + quote(gene.id, safe='') + '\n')
                                     fa_seq, _ = features_to_string(introns, reference, masked=options["masked"])
                                     transcripts_fasta.write(fa_seq + '\n')
 
+                                _, gene_frac_masked = features_to_string(merged_exons, reference, masked=options["masked"])
                                 annotation.write(
                                     "{gene}\t{type}\t{name}\t{chrom}\t{start}\t{stop}\t{length}\t{frac_masked}\n".
                                     format(
@@ -377,7 +381,7 @@ def build_index(args, unknown_args):
                                         stop=gene.stop,
                                         chrom=gene.chrom,
                                         length=sum(len(exon) for exon in merged_exons),
-                                        frac_masked=str(frac_masked)))
+                                        frac_masked=str(gene_frac_masked)))
 
                                 transcripts = db.children(
                                     gene,

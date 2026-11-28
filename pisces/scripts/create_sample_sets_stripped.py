@@ -260,6 +260,9 @@ def main():
                                         results[samppair][1:])
                                 ]),
                                 file=pairsout)
+                        if samp1 == samp2:
+                            # self-pairs were already emitted above
+                            continue
                         samppair = (samp2, samp1)
                         if samppair in results and results[samppair][0] > opts.pairs_out_cutoff:
                             print(
