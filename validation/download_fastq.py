@@ -30,11 +30,19 @@ def split_range(size, chunks):
     return ranges
 
 
-def _content_length(url, timeout=60):
+def _content_length(url, timeout=120, retries=6):
     request = urllib.request.Request(url, method='HEAD')
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return (int(response.headers['Content-Length']),
-                response.headers.get('Accept-Ranges', '').lower())
+    last_error = None
+    for attempt in range(retries):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return (int(response.headers['Content-Length']),
+                        response.headers.get('Accept-Ranges', '').lower())
+        except Exception as error:  # transient TLS/network errors on ENA
+            last_error = error
+            time.sleep(5 * (attempt + 1))
+    raise RuntimeError('could not read Content-Length for %s: %s'
+                       % (url, last_error))
 
 
 def _fetch_range(url, start, end, path, retries=5, timeout=180):
