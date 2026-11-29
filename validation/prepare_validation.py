@@ -201,6 +201,8 @@ def main(argv=None):
                         help='mount point of --work-dir inside the container')
     parser.add_argument('--skip-ena', action='store_true',
                         help='do not query ENA (offline/testing)')
+    parser.add_argument('--de-only', action='store_true',
+                        help='omit the fingerprint-only T-47D samples')
     args = parser.parse_args(argv)
 
     metadata_exp = read_csv(os.path.join(args.manuscript_dir,
@@ -208,6 +210,8 @@ def main(argv=None):
     metadata_full = read_csv(os.path.join(args.manuscript_dir,
                                           'metadata.csv'))
     samples = select_samples(metadata_exp, metadata_full)
+    if args.de_only:
+        samples = [sample for sample in samples if sample['role'] == 'de']
 
     if not args.skip_ena:
         for sample in samples:

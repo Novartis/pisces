@@ -42,6 +42,14 @@ The report is printed to the workflow summary and uploaded as the
 `manuscript-validation` artifact together with the fingerprint matrix, DE
 table, and TPM matrix.
 
+## Fast mode
+
+For iteration, the workflow accepts `de_only=true` (skip the T-47D fingerprint
+samples) plus `max_bytes`/`reads` to download only a leading byte range of each
+FASTQ and trim it to N reads. A 250 MB range × 2M reads per file turns the DE
+check into a ~40 minute run; use the default full-file, full-sample settings
+for the release gate.
+
 ## Running it
 
 From the GitHub Actions UI: **Actions → Validate manuscript experiment

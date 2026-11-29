@@ -15,6 +15,18 @@ on:
         description: PISCES container image to validate
         required: false
         default: ghcr.io/novartis/pisces:latest
+      de_only:
+        description: 'Only run the 8 DE samples (skip the T-47D fingerprint samples)'
+        type: boolean
+        default: false
+      max_bytes:
+        description: 'Download only this many leading bytes per FASTQ (0 = full files)'
+        required: false
+        default: '0'
+      reads:
+        description: 'When max_bytes > 0, keep at most this many reads per FASTQ (0 = all complete reads)'
+        required: false
+        default: '0'
 
 permissions:
   contents: read
@@ -28,6 +40,9 @@ jobs:
       IMAGE: ${{ inputs.image }}
       WORK: ${{ github.workspace }}/work
       INDEX_CACHE_KEY: pisces-index-gencode-basic-v32-hg38-geniconly-v2
+      MAX_BYTES: ${{ inputs.max_bytes }}
+      READS: ${{ inputs.reads }}
+      DE_ONLY: ${{ inputs.de_only }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -50,10 +65,12 @@ jobs:
 
       - name: Prepare reduced dataset
         run: |
+          extra=()
+          if [ "$DE_ONLY" = "true" ]; then extra+=(--de-only); fi
           python3 validation/prepare_validation.py \
             --manuscript-dir docsource/analysis \
             --work-dir "$WORK" \
-            --container-work-dir /work
+            --container-work-dir /work "${extra[@]}"
           cp validation/compare_results.py "$WORK/"
           cat "$WORK/manifest.json"
 
@@ -89,10 +106,25 @@ jobs:
           tail -n +2 "$WORK/samples.tsv" | \
           while IFS=$'\t' read -r sample sra role treatment genotype fastq1 fastq2 bytes1 bytes2; do
             echo "::group::Running $sample ($role)"
-            python3 validation/download_fastq.py \
-              --url "$fastq1" --dest "$WORK/fastq/$sample.R1.fastq.gz" --chunks 4
-            python3 validation/download_fastq.py \
-              --url "$fastq2" --dest "$WORK/fastq/$sample.R2.fastq.gz" --chunks 4
+            if [ "${MAX_BYTES:-0}" -gt 0 ]; then
+              for mate in 1 2; do
+                if [ "$mate" = 1 ]; then url="$fastq1"; else url="$fastq2"; fi
+                python3 validation/download_fastq.py \
+                  --url "$url" \
+                  --dest "$WORK/fastq/$sample.R$mate.partial.gz" \
+                  --chunks 4 --max-bytes "$MAX_BYTES"
+                python3 validation/trim_fastq.py \
+                  --input "$WORK/fastq/$sample.R$mate.partial.gz" \
+                  --output "$WORK/fastq/$sample.R$mate.fastq.gz" \
+                  --reads "${READS:-2000000}"
+                rm -f "$WORK/fastq/$sample.R$mate.partial.gz"
+              done
+            else
+              python3 validation/download_fastq.py \
+                --url "$fastq1" --dest "$WORK/fastq/$sample.R1.fastq.gz" --chunks 4
+              python3 validation/download_fastq.py \
+                --url "$fastq2" --dest "$WORK/fastq/$sample.R2.fastq.gz" --chunks 4
+            fi
 
             cmd=(docker run --rm -v "$WORK:/work" -w /work "$IMAGE"
                  --config /work/config.json run

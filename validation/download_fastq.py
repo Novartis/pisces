@@ -60,23 +60,26 @@ def _fetch_range(url, start, end, path, retries=5, timeout=180):
             time.sleep(5 * (attempt + 1))
 
 
-def download(url, destination, chunks=4):
+def download(url, destination, chunks=4, max_bytes=None):
     size, accept_ranges = _content_length(url)
+    target = min(size, int(max_bytes)) if max_bytes else size
     if (os.path.exists(destination)
-            and os.path.getsize(destination) == size):
+            and os.path.getsize(destination) == target):
         print('%s already complete' % destination)
         return
 
-    if chunks == 1 or size < 8 * 1024 * 1024 or accept_ranges != 'bytes':
+    if chunks == 1 or target < 8 * 1024 * 1024 or accept_ranges != 'bytes':
         with urllib.request.urlopen(url, timeout=180) as response:
             with open(destination, 'wb') as handle:
-                while True:
-                    block = response.read(8 * 1024 * 1024)
+                remaining = target
+                while remaining > 0:
+                    block = response.read(min(8 * 1024 * 1024, remaining))
                     if not block:
                         break
                     handle.write(block)
+                    remaining -= len(block)
     else:
-        ranges = split_range(size, chunks)
+        ranges = split_range(target, chunks)
         parts = ['%s.part%d' % (destination, index)
                  for index in range(len(ranges))]
         try:
@@ -100,9 +103,9 @@ def download(url, destination, chunks=4):
                 if os.path.exists(part):
                     os.remove(part)
 
-    if os.path.getsize(destination) != size:
+    if os.path.getsize(destination) != target:
         raise IOError('download size mismatch for %s' % destination)
-    print('downloaded %s (%d bytes)' % (destination, size))
+    print('downloaded %s (%d bytes)' % (destination, target))
 
 
 def main(argv=None):
@@ -110,8 +113,10 @@ def main(argv=None):
     parser.add_argument('--url', required=True)
     parser.add_argument('--dest', required=True)
     parser.add_argument('--chunks', type=int, default=4)
+    parser.add_argument('--max-bytes', type=int, default=None,
+                        help='download only this many leading bytes')
     args = parser.parse_args(argv)
-    download(args.url, args.dest, args.chunks)
+    download(args.url, args.dest, args.chunks, args.max_bytes)
     return 0
 
 

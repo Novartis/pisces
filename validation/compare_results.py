@@ -217,10 +217,13 @@ def main(argv=None):
     mcf7_ids = manifest['de_samples']
     t47d_ids = manifest['fingerprint_only_samples']
 
-    fingerprint_metrics = compare_fingerprints(
-        os.path.join(args.work_dir, 'fingerprint.txt'),
-        os.path.join(args.manuscript_dir, 'fingerprint.txt'),
-        mcf7_ids, t47d_ids)
+    if t47d_ids:
+        fingerprint_metrics = compare_fingerprints(
+            os.path.join(args.work_dir, 'fingerprint.txt'),
+            os.path.join(args.manuscript_dir, 'fingerprint.txt'),
+            mcf7_ids, t47d_ids)
+    else:
+        fingerprint_metrics = {'pass': True, 'skipped': True}
 
     deseq_path = find_deseq_file(args.work_dir)
     de_metrics = compare_de(
@@ -236,24 +239,34 @@ def main(argv=None):
         '',
         'Generated from: `%s`' % deseq_path,
         '',
-        '## Fingerprint identity (%d vs %d samples)' % (
-            len(mcf7_ids), len(t47d_ids)),
-        '',
-        '| metric | value |',
-        '|---|---|',
     ]
-    for key in ('generated_pairs', 'overlapping_pairs', 'rank_correlation',
-                'mean_absolute_difference', 'within_mcf7_p_same',
-                'mcf7_t47d_p_same', 'separation', 'pass'):
-        lines.append('| %s | %s |' % (key, format_metric(
-            fingerprint_metrics.get(key))))
+    if fingerprint_metrics.get('skipped'):
+        lines += ['## Fingerprint identity', '',
+                  'Skipped: this DE-only run did not include the T-47D '
+                  'fingerprint samples.', '']
+    else:
+        lines += [
+            '## Fingerprint identity (%d vs %d samples)' % (
+                len(mcf7_ids), len(t47d_ids)),
+            '',
+            '| metric | value |',
+            '|---|---|',
+        ]
+        for key in ('generated_pairs', 'overlapping_pairs',
+                    'rank_correlation', 'mean_absolute_difference',
+                    'within_mcf7_p_same', 'mcf7_t47d_p_same', 'separation',
+                    'pass'):
+            lines.append('| %s | %s |' % (key, format_metric(
+                fingerprint_metrics.get(key))))
+        lines += [
+            '',
+            'Thresholds: overlap >= %d, rank correlation >= %.2f, '
+            'MCF7-vs-T47D separation >= %.1f.' % (
+                FINGERPRINT_MIN_OVERLAP, FINGERPRINT_MIN_RANK_CORR,
+                FINGERPRINT_MIN_SEPARATION),
+            '',
+        ]
     lines += [
-        '',
-        'Thresholds: overlap >= %d, rank correlation >= %.2f, '
-        'MCF7-vs-T47D separation >= %.1f.' % (
-            FINGERPRINT_MIN_OVERLAP, FINGERPRINT_MIN_RANK_CORR,
-            FINGERPRINT_MIN_SEPARATION),
-        '',
         '## Differential expression (D538G vs Wildtype)',
         '',
         '| metric | value |',
