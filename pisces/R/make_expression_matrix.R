@@ -290,8 +290,12 @@ Summarize <- function(txi, tx2gene, annotation, args, metadata, species) {
         }
     
     message(paste("Excluding", length(ribo.genes), "ribosomal genes from TMM scaling factor calculation."))
+    quartile_cutoff <- as.numeric(args[["--quartile-expression"]])
+    if (length(quartile_cutoff) == 0 || is.na(quartile_cutoff)) {
+      quartile_cutoff <- 1
+    }
     failing.quartile.filter <- which(apply(scaled_df[, abundance.cols, drop=F], 1, first_quartile) < 
-      as.numeric(args[["quartile-expression"]]))
+      quartile_cutoff)
     message(paste(length(failing.quartile.filter), "genes failing --quartile-expression cutoff"))
     exclude.genes <- args[["--exclude-genes"]]
     if (is.list(exclude.genes)) {
@@ -409,8 +413,15 @@ deseq_analysis <- function(contrasts, txi.gene, contrast.metadata, formula, fail
     deseq.dataset <- DESeqDataSetFromTximport(txi.gene, contrast.metadata, formula)
     } else {
     deseq.dataset <- DESeqDataSetFromTximport(txi.gene, contrast.metadata, as.formula(paste0("~", contrasts$Factor[1])))}
-  message(paste("Filtering", length(failing.quartile.filter), "genes failing --quartile-expression cutoff from DESeq2 dataset."))
-  deseq.dataset <- deseq.dataset[-failing.quartile.filter,]
+  if (length(failing.quartile.filter) >= nrow(deseq.dataset)) {
+    stop("All genes failed the --quartile-expression cutoff; lower the cutoff.")
+  }
+  if (length(failing.quartile.filter) > 0) {
+    message(paste("Filtering", length(failing.quartile.filter), "genes failing --quartile-expression cutoff from DESeq2 dataset."))
+    deseq.dataset <- deseq.dataset[-failing.quartile.filter,]
+  } else {
+    message("No genes fail the --quartile-expression cutoff; keeping all genes.")
+  }
   message("Running DESeq2...")
   
   deseq.dataset <- DESeq(deseq.dataset)
