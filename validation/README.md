@@ -16,8 +16,10 @@ image), and fast access to SRA/UCSC/EBI data.
   `D538G vs Wildtype` contrast can be estimated with a treatment term.
 - **2 T-47D libraries** (same experiment) used only for the fingerprint test;
   they are run with `--no-salmon` because only the fingerprint VCF matters.
-- A single `gencode_basic` GRCh38 index (GENCODE v32 + UCSC hg38), cached after
-  the first run.
+- A single `gencode_basic` GRCh38 **gene/transcript-only** index (GENCODE v32 +
+  UCSC hg38; intronic/intergenic models disabled because they are not needed
+  for DE/fingerprint checks and make the index genome-scale), cached after the
+  first run.
 - `summarize-qc -f` to produce a sample identity matrix.
 - `summarize-expression` with `~Treatment + Genotype` and the
   `Genotype,D538G,Wildtype` contrast.
