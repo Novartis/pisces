@@ -1,0 +1,47 @@
+name: Image R smoke test
+
+# Diagnostic for the release-validation image: checks whether the R packages
+# installed by pisces_dependencies are visible at runtime, and whether the
+# project's pinned renv activation is the cause when they are not.
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: PISCES container image
+        required: false
+        default: ghcr.io/novartis/pisces:latest
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE: ${{ inputs.image }}
+    steps:
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Pull image
+        run: docker pull "$IMAGE"
+
+      - name: Inspect R libraries and activation
+        run: |
+          docker run --rm --entrypoint sh "$IMAGE" -c '
+            set -x
+            Rscript -e "cat(\"libPaths:\n\"); print(.libPaths())"
+            echo "--- project renv library"
+            ls -la /pisces/R/renv/library || true
+            find /pisces/R/renv/library -maxdepth 3 -name tximport -type d || true
+            echo "--- activate.R pinned version"
+            grep "version <-" /pisces/R/renv/activate.R | head -2
+            echo "--- library(tximport) before patch"
+            Rscript -e "library(tximport); cat(\"TXIMPORT_OK\n\")" || true
+            echo "--- after patching activate.R to 1.3.1"
+            sed -i "s/0.12.3/1.3.1/" /pisces/R/renv/activate.R
+            Rscript -e "library(tximport); library(DESeq2); cat(\"R_OK\n\")"
+          '
