@@ -28,11 +28,11 @@ DE_GROUPS = {
 }
 # Fast mode: vehicle-only, three genotypes, two replicates each. Enough for
 # the published D538G/Y537S-vs-Wildtype contrasts and much smaller to download.
-QUICK_GROUPS = {
-    ('Vehicle', 'Wildtype'): ['GSM2392606', 'GSM2392607'],
-    ('Vehicle', 'D538G'): ['GSM2392614', 'GSM2392615'],
-    ('Vehicle', 'Y537S'): ['GSM2392610', 'GSM2392611'],
-}
+QUICK_GROUPS = [
+    (('Vehicle', 'Wildtype'), ['GSM2392606', 'GSM2392607']),
+    (('Vehicle', 'D538G'), ['GSM2392614', 'GSM2392615']),
+    (('Vehicle', 'Y537S'), ['GSM2392610', 'GSM2392611']),
+]
 # T-47D libraries: same experiment, different cell line, used for fingerprinting
 # only (not part of the DE design).
 FINGERPRINT_SAMPLES = ['GSM2392582', 'GSM2392583']
@@ -50,14 +50,17 @@ def read_csv(path):
         return list(csv.DictReader(handle))
 
 
-def select_samples(metadata_exp, metadata_full, quick=False):
+def select_samples(metadata_exp, metadata_full, quick=False, quick_count=3):
     """Return the DE and fingerprint samples as dicts."""
     exp_by_id = {row['SampleID']: row for row in metadata_exp}
     full_by_id = {row['SampleID']: row for row in metadata_full}
 
-    groups = QUICK_GROUPS if quick else DE_GROUPS
+    if quick:
+        groups = QUICK_GROUPS[:max(1, quick_count)]
+    else:
+        groups = list(DE_GROUPS.items())
     samples = []
-    for (treatment, genotype), sample_ids in groups.items():
+    for (treatment, genotype), sample_ids in groups:
         for sample_id in sample_ids:
             row = exp_by_id[sample_id]
             samples.append({
@@ -151,7 +154,7 @@ def write_outputs(samples, work_dir, manuscript_dir, container_work_dir,
 
     # The R script reads contrasts without a header.
     contrasts = [('Genotype', 'D538G', 'Wildtype')]
-    if quick:
+    if quick and len([s for s in samples if s['genotype'] == 'Y537S']):
         contrasts.append(('Genotype', 'Y537S', 'Wildtype'))
     with open(os.path.join(work_dir, 'contrasts_de.csv'), 'w',
               newline='') as handle:
@@ -221,14 +224,17 @@ def main(argv=None):
     parser.add_argument('--de-only', action='store_true',
                         help='omit the fingerprint-only T-47D samples')
     parser.add_argument('--quick', action='store_true',
-                        help='vehicle-only 6-sample DE subset (fast mode)')
+                        help='vehicle-only DE subset (fast mode)')
+    parser.add_argument('--quick-count', type=int, default=3,
+                        help='number of genotype groups in quick mode')
     args = parser.parse_args(argv)
 
     metadata_exp = read_csv(os.path.join(args.manuscript_dir,
                                          'metadata_exp.csv'))
     metadata_full = read_csv(os.path.join(args.manuscript_dir,
                                           'metadata.csv'))
-    samples = select_samples(metadata_exp, metadata_full, quick=args.quick)
+    samples = select_samples(metadata_exp, metadata_full, quick=args.quick,
+                             quick_count=args.quick_count)
     if args.de_only:
         samples = [sample for sample in samples if sample['role'] == 'de']
 

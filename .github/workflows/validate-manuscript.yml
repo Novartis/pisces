@@ -27,6 +27,14 @@ on:
         description: 'DESeq2 design formula'
         required: false
         default: '~Treatment + Genotype'
+      quick_count:
+        description: 'Number of genotype groups in quick mode (2 = WT/D538G)'
+        required: false
+        default: '3'
+      skip_fastqp:
+        description: 'Skip read-level fastqp QC (fast smoke runs)'
+        type: boolean
+        default: false
       max_bytes:
         description: 'Download only this many leading bytes per FASTQ (0 = full files)'
         required: false
@@ -52,6 +60,8 @@ jobs:
       READS: ${{ inputs.reads }}
       DE_ONLY: ${{ inputs.de_only }}
       QUICK: ${{ inputs.quick }}
+      QUICK_COUNT: ${{ inputs.quick_count }}
+      SKIP_FASTQP: ${{ inputs.skip_fastqp }}
       DESIGN: ${{ inputs.design }}
     steps:
       - name: Checkout
@@ -77,7 +87,9 @@ jobs:
         run: |
           extra=()
           if [ "$DE_ONLY" = "true" ]; then extra+=(--de-only); fi
-          if [ "$QUICK" = "true" ]; then extra+=(--quick); fi
+          if [ "$QUICK" = "true" ]; then
+            extra+=(--quick --quick-count "$QUICK_COUNT")
+          fi
           python3 validation/prepare_validation.py \
             --manuscript-dir docsource/analysis \
             --work-dir "$WORK" \
@@ -144,6 +156,9 @@ jobs:
                  -o "/work/runs/$sample" -n "$sample" -p 4)
             if [ "$role" != "de" ]; then
               cmd+=(--no-salmon)
+            fi
+            if [ "$SKIP_FASTQP" = "true" ]; then
+              cmd+=(--no-fastqp)
             fi
             "${cmd[@]}"
 

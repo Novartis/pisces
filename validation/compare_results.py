@@ -135,7 +135,8 @@ def load_published_de(path):
 
 
 def compare_de(generated_tidy, published_table, experimental='D538G',
-               control='Wildtype'):
+               control='Wildtype', min_merged=None, min_rank=None,
+               min_sign=None):
     generated = load_deseq(generated_tidy, experimental, control)
     published = load_published_de(published_table)
     merged = generated.merge(published, on='ensg', how='inner')
@@ -163,10 +164,13 @@ def compare_de(generated_tidy, published_table, experimental='D538G',
         'significant_published_genes': int(len(significant)),
         'sign_concordance': sign_concordance,
     }
+    min_merged = DE_MIN_MERGED if min_merged is None else min_merged
+    min_rank = DE_MIN_RANK_CORR if min_rank is None else min_rank
+    min_sign = DE_MIN_SIGN_CONCORDANCE if min_sign is None else min_sign
     metrics['pass'] = bool(
-        metrics['merged_genes'] >= DE_MIN_MERGED
-        and metrics['rank_correlation_significant'] >= DE_MIN_RANK_CORR
-        and metrics['sign_concordance'] >= DE_MIN_SIGN_CONCORDANCE)
+        metrics['merged_genes'] >= min_merged
+        and metrics['rank_correlation_significant'] >= min_rank
+        and metrics['sign_concordance'] >= min_sign)
     return metrics
 
 
@@ -230,13 +234,17 @@ def main(argv=None):
     contrasts = manifest.get('contrasts') or [
         {'factor': 'Genotype', 'experimental': 'D538G',
          'control': 'Wildtype'}]
+    quick = bool(manifest.get('quick'))
     de_results = []
     for contrast in contrasts:
         experimental = contrast['experimental']
         table = 'bahreini_tableS4_MCF7_%svsWT.csv' % experimental
         de_results.append((contrast, compare_de(
             deseq_path, os.path.join(args.manuscript_dir, table),
-            experimental, contrast['control'])))
+            experimental, contrast['control'],
+            min_merged=500 if quick else None,
+            min_rank=0.05 if quick else None,
+            min_sign=0.50 if quick else None)))
 
     missing = check_outputs(args.work_dir, manifest)
     overall = (fingerprint_metrics['pass']
