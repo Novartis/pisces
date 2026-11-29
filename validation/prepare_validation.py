@@ -97,16 +97,26 @@ def parse_ena_fastqs(tsv_text):
     return urls, sizes, fields[3]
 
 
-def fetch_ena_fastqs(sra, timeout=90):
+def fetch_ena_fastqs(sra, timeout=90, retries=5):
     url = 'https://www.ebi.ac.uk/ena/portal/api/filereport?' + urlencode({
         'accession': sra,
         'result': 'read_run',
         'fields': ','.join(ENA_FIELDS),
         'format': 'tsv',
     })
-    with urlopen(url, timeout=timeout) as response:
-        text = response.read().decode('utf-8')
-    return parse_ena_fastqs(text)
+    last_error = None
+    for attempt in range(retries):
+        try:
+            with urlopen(url, timeout=timeout) as response:
+                text = response.read().decode('utf-8')
+            return parse_ena_fastqs(text)
+        except Exception as error:
+            last_error = error
+            print('ENA lookup for %s failed (%s); retrying' % (sra, error),
+                  file=sys.stderr)
+            import time
+            time.sleep(5 * (attempt + 1))
+    raise RuntimeError('ENA lookup failed for %s: %s' % (sra, last_error))
 
 
 def write_outputs(samples, work_dir, manuscript_dir, container_work_dir,
