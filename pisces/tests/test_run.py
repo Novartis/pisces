@@ -66,11 +66,15 @@ def _install_fakes(monkeypatch, tmp_path, strand=99.0, species=0.0,
         return (strand, species)
 
     def fake_run_salmon(fastq_1, fastq_2, index_dir_path, threads, libtype,
-                        output_dir, data_dir, index_name, make_bam):
+                        output_dir, data_dir, index_name, make_bam,
+                        salmon_args=None, seq_bias=True, gc_bias=True,
+                        dump_eq=True):
         salmon_calls.append(SimpleNamespace(
             fastq_1=fastq_1, fastq_2=fastq_2, index_dir_path=index_dir_path,
             threads=threads, libtype=libtype, output_dir=output_dir,
-            data_dir=data_dir, index_name=index_name, make_bam=make_bam))
+            data_dir=data_dir, index_name=index_name, make_bam=make_bam,
+            salmon_args=salmon_args, seq_bias=seq_bias, gc_bias=gc_bias,
+            dump_eq=dump_eq))
 
     monkeypatch.setattr(pisces, 'fingerprint_sample', fake_fingerprint)
     monkeypatch.setattr(pisces, 'run_salmon', fake_run_salmon)
@@ -369,3 +373,16 @@ def test_explicit_sample_type_and_salmon_indices_are_honored(monkeypatch,
     assert call.index_name == 'custom_index'
     assert call.index_dir_path == _expected_index_dir(
         args.conf, 'mouse', 'custom_index')
+
+
+def test_salmon_args_and_bias_toggles_are_forwarded(monkeypatch, tmp_path):
+    args, _, salmon_calls = _install_fakes(
+        monkeypatch, tmp_path, salmon_args='--numBootstraps 20',
+        no_seq_bias=True, no_gc_bias=True, no_dump_eq=True)
+    run_module.run(args, [])
+    assert len(salmon_calls) == 1
+    call = salmon_calls[0]
+    assert call.salmon_args == '--numBootstraps 20'
+    assert call.seq_bias is False
+    assert call.gc_bias is False
+    assert call.dump_eq is False

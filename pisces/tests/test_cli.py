@@ -126,3 +126,27 @@ def test_version_exits_zero(capsys):
         create_parser(['--version'])
     assert excinfo.value.code == 0
     assert capsys.readouterr().out.strip() != ''
+
+
+def test_run_salmon_arguments_and_bias_toggles():
+    argv = [
+        'run', '-fq1', '/tmp/a.fastq.gz',
+        '-s', '--numBootstraps 20 --fldMean 250',
+        '--no-seq-bias', '--no-gc-bias', '--no-dump-eq',
+    ]
+    parser = create_parser(argv)
+    args, _ = parser.parse_known_args(argv)
+    assert args.salmon_args == '--numBootstraps 20 --fldMean 250'
+    assert args.no_seq_bias is True
+    assert args.no_gc_bias is True
+    assert args.no_dump_eq is True
+
+
+def test_run_salmon_options_default_off():
+    argv = ['run', '-fq1', '/tmp/a.fastq.gz']
+    parser = create_parser(argv)
+    args, _ = parser.parse_known_args(argv)
+    assert args.salmon_args is None
+    assert args.no_seq_bias is False
+    assert args.no_gc_bias is False
+    assert args.no_dump_eq is False

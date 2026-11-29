@@ -204,8 +204,21 @@ def create_parser(args=None):
         '-s',
         '--salmon-args',
         type=str,
-        nargs='*',
-        help="extra arguments to pass to salmon (default=%(default)s)")
+        default=None,
+        help="extra arguments passed verbatim to salmon quant, shell-quoted, "
+             "e.g. -s \"--numBootstraps 20 --fldMean 250\" (default=%(default)s)")
+    optional.add_argument(
+        '--no-seq-bias',
+        action='store_true',
+        help="do not pass --seqBias to salmon (faster, less memory)")
+    optional.add_argument(
+        '--no-gc-bias',
+        action='store_true',
+        help="do not pass --gcBias to salmon (faster, less memory)")
+    optional.add_argument(
+        '--no-dump-eq',
+        action='store_true',
+        help="do not pass --dumpEq to salmon (avoids equivalence-class output)")
     optional.add_argument(
         '-l',
         '--libtype',
