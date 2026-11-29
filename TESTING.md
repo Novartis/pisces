@@ -51,6 +51,14 @@ These are intentionally excluded from the fast suite:
 ## Release validation with the manuscript experiment (SRP093386)
 
 The manuscript's experiment (`docsource/analysis/`) is the reference dataset.
+A runnable harness for the reduced validation is provided in
+[`validation/`](validation/README.md) and
+[`.github/workflows/validate-manuscript.yml`](.github/workflows/validate-manuscript.yml):
+it runs 8 MCF7 libraries (2 replicates for Vehicle/Estrogen × Wildtype/D538G) and
+2 T-47D libraries through the published PISCES container, then compares the
+fingerprint matrix and D538G-vs-Wildtype DE results against the manuscript
+fixtures. It is a manual `workflow_dispatch` job with a cached reference index.
+
 Recommended gate before a release, in increasing cost:
 
 ### A. Fast suite (every PR) — implemented

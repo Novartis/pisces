@@ -10,3 +10,6 @@ docs
 
 .venv/
 docsource/_build/
+
+/work/
+/.validation-work/

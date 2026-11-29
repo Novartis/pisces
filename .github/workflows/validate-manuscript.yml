@@ -1,0 +1,158 @@
+name: Validate manuscript experiment (reduced)
+
+# Manual release-gate job: runs a reduced SRP093386 experiment through the
+# published PISCES container (salmon + R included), then compares the
+# fingerprint matrix and D538G-vs-Wildtype DE results with the manuscript
+# fixtures under docsource/analysis.
+#
+# The reference index is cached after the first run; the full run takes roughly
+# 1.5-2 hours on a standard runner.
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: PISCES container image to validate
+        required: false
+        default: ghcr.io/novartis/pisces:latest
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      IMAGE: ${{ inputs.image }}
+      WORK: ${{ github.workspace }}/work
+      INDEX_CACHE_KEY: pisces-index-gencode-basic-v32-hg38-v1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
+            /usr/local/share/powershell
+          sudo apt-get clean
+          df -h
+
+      - name: Log in to GitHub Container Registry
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | \
+            docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Pull PISCES image
+        run: docker pull "$IMAGE"
+
+      - name: Prepare reduced dataset
+        run: |
+          python3 validation/prepare_validation.py \
+            --manuscript-dir docsource/analysis \
+            --work-dir "$WORK" \
+            --container-work-dir /work
+          cp validation/compare_results.py "$WORK/"
+          cat "$WORK/manifest.json"
+
+      - name: Restore cached reference index
+        id: index-cache
+        uses: actions/cache@v4
+        with:
+          path: work/index
+          key: ${{ env.INDEX_CACHE_KEY }}
+
+      - name: Build reference index
+        if: steps.index-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$WORK:/work" -w /work "$IMAGE" \
+            --config /work/config.json index -p 4
+          # The downloaded genome/GTF are no longer needed once the index exists.
+          docker run --rm -v "$WORK:/work" --entrypoint sh "$IMAGE" \
+            -c 'rm -rf /work/downloads'
+          df -h
+
+      - name: Save cached reference index
+        if: steps.index-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: work/index
+          key: ${{ env.INDEX_CACHE_KEY }}
+
+      - name: Run reduced samples
+        run: |
+          set -euo pipefail
+          mkdir -p "$WORK/fastq" "$WORK/runs"
+          tail -n +2 "$WORK/samples.tsv" | \
+          while IFS=$'\t' read -r sample sra role treatment genotype fastq1 fastq2 bytes1 bytes2; do
+            echo "::group::Running $sample ($role)"
+            mkdir -p "$WORK/runs/$sample"
+            curl --fail --location --retry 5 --retry-delay 10 \
+              --connect-timeout 30 \
+              -o "$WORK/fastq/$sample.R1.fastq.gz" "$fastq1"
+            curl --fail --location --retry 5 --retry-delay 10 \
+              --connect-timeout 30 \
+              -o "$WORK/fastq/$sample.R2.fastq.gz" "$fastq2"
+
+            cmd=(docker run --rm -v "$WORK:/work" -w /work "$IMAGE"
+                 --config /work/config.json run
+                 -fq1 "/work/fastq/$sample.R1.fastq.gz"
+                 -fq2 "/work/fastq/$sample.R2.fastq.gz"
+                 -o "/work/runs/$sample" -n "$sample" -p 4)
+            if [ "$role" != "de" ]; then
+              cmd+=(--no-salmon)
+            fi
+            "${cmd[@]}"
+
+            rm -f "$WORK/fastq/$sample.R1.fastq.gz" "$WORK/fastq/$sample.R2.fastq.gz"
+            df -h
+            echo "::endgroup::"
+          done
+
+      - name: Aggregate QC and fingerprints
+        run: |
+          docker run --rm -v "$WORK:/work" -w /work "$IMAGE" \
+            --config /work/config.json summarize-qc \
+            -m /work/metadata_qc.csv -f /work/fingerprint.txt
+
+      - name: Differential expression (D538G vs Wildtype)
+        run: |
+          docker run --rm -v "$WORK:/work" -w /work "$IMAGE" \
+            --config /work/config.json summarize-expression \
+            -i gencode_basic -n validation_matrix \
+            -m /work/metadata_de.csv \
+            -r Genotype -b Treatment -c Vehicle \
+            -d "~Treatment + Genotype" \
+            -f /work/contrasts_de.csv
+
+      - name: Compare with manuscript results
+        run: |
+          docker run --rm \
+            -v "$WORK:/work" \
+            -v "$GITHUB_WORKSPACE/docsource/analysis:/manuscript:ro" \
+            --entrypoint python "$IMAGE" /work/compare_results.py \
+            --work-dir /work --manuscript-dir /manuscript \
+            --report /work/validation_report.md
+
+      - name: Upload validation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: manuscript-validation
+          path: |
+            work/validation_report.md
+            work/fingerprint.txt
+            work/manifest.json
+            work/validation_matrix.*.deseq.tidy.txt
+            work/validation_matrix.*.TPM.txt
+          if-no-files-found: warn
+
+      - name: Write job summary
+        if: always()
+        run: |
+          if [ -f "$WORK/validation_report.md" ]; then
+            cat "$WORK/validation_report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
