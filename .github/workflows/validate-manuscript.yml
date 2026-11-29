@@ -89,13 +89,10 @@ jobs:
           tail -n +2 "$WORK/samples.tsv" | \
           while IFS=$'\t' read -r sample sra role treatment genotype fastq1 fastq2 bytes1 bytes2; do
             echo "::group::Running $sample ($role)"
-            mkdir -p "$WORK/runs/$sample"
-            curl --fail --location --retry 5 --retry-delay 10 \
-              --connect-timeout 30 \
-              -o "$WORK/fastq/$sample.R1.fastq.gz" "$fastq1"
-            curl --fail --location --retry 5 --retry-delay 10 \
-              --connect-timeout 30 \
-              -o "$WORK/fastq/$sample.R2.fastq.gz" "$fastq2"
+            python3 validation/download_fastq.py \
+              --url "$fastq1" --dest "$WORK/fastq/$sample.R1.fastq.gz" --chunks 4
+            python3 validation/download_fastq.py \
+              --url "$fastq2" --dest "$WORK/fastq/$sample.R2.fastq.gz" --chunks 4
 
             cmd=(docker run --rm -v "$WORK:/work" -w /work "$IMAGE"
                  --config /work/config.json run
