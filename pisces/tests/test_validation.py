@@ -1,5 +1,6 @@
 """Tests for the reduced-manuscript validation harness (no network needed)."""
 
+import gzip
 import importlib.util
 import math
 import os
@@ -164,3 +165,41 @@ def test_download_split_range():
     assert download.split_range(10, 2) == [(0, 4), (5, 9)]
     assert download.split_range(3, 4) == [(0, 0), (1, 1), (2, 2)]
     assert download.split_range(10, 1) == [(0, 9)]
+
+
+def test_trim_fastq_keeps_complete_records(tmp_path):
+    trim = _load('trim_fastq')
+    source = tmp_path / 'in.fastq.gz'
+    with gzip.open(source, 'wt') as handle:
+        for index in range(3):
+            handle.write('@read%d\nACGT\n+\nIIII\n' % index)
+    output = tmp_path / 'out.fastq.gz'
+
+    written, truncated = trim.trim(str(source), str(output), 2)
+    assert written == 2
+    assert truncated is False
+    assert len(gzip.open(output, 'rt').read().splitlines()) == 8
+
+
+def test_trim_fastq_handles_truncated_gzip(tmp_path):
+    trim = _load('trim_fastq')
+    source = tmp_path / 'full.fastq.gz'
+    with gzip.open(source, 'wt') as handle:
+        for index in range(10):
+            handle.write('@read%d\nACGTACGTACGT\n+\nIIIIIIIIIIII\n' % index)
+    raw = source.read_bytes()
+    truncated_path = tmp_path / 'truncated.fastq.gz'
+    truncated_path.write_bytes(raw[:len(raw) // 2])
+
+    output = tmp_path / 'out.fastq.gz'
+    written, truncated = trim.trim(str(truncated_path), str(output), 10)
+    assert 0 < written < 10
+    assert truncated is True
+
+
+def test_r_dependencies_are_installed_not_hydrated():
+    with open(os.path.join(REPO_ROOT, 'pisces', 'R',
+                           'set_up_dependencies.R')) as handle:
+        text = handle.read()
+    assert 'renv::install(packages)' in text
+    assert 'renv::hydrate(packages' not in text

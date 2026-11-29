@@ -23,6 +23,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libssl-dev \
         libxml2-dev \
         libgit2-dev \
+        libbz2-dev \
+        liblzma-dev \
+        libzstd-dev \
+        libpng-dev \
+        libjpeg-dev \
     && curl -fsSL https://cloud.r-project.org/bin/linux/ubuntu/marutter_pubkey.asc \
         | gpg --dearmor -o /usr/share/keyrings/r-project.gpg \
     && echo "deb [signed-by=/usr/share/keyrings/r-project.gpg] https://cloud.r-project.org/bin/linux/ubuntu jammy-cran40/" \

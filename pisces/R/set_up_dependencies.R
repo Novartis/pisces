@@ -14,7 +14,12 @@ renv::settings$use.cache(FALSE, persist = TRUE)
 renv::consent(provided = TRUE)
 renv::install("BiocManager")
 options(repos = BiocManager::repositories())
-renv::hydrate(packages=renv::dependencies()$Package)
+# renv::hydrate() only links packages that already exist in a system library,
+# so a clean install (e.g. the Docker image) ends up without tximport/DESeq2.
+# Install the packages declared by the R sources from CRAN/Bioconductor instead.
+packages <- unique(renv::dependencies()$Package)
+message("Installing R packages: ", paste(packages, collapse = ", "))
+renv::install(packages)
 # Writing the lockfile is optional housekeeping; package installation has
 # already succeeded at this point. Some Bioconductor setups fail renv's
 # snapshot pre-flight validation (e.g. "required package(s) not installed:
