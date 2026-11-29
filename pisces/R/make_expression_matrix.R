@@ -10,11 +10,10 @@ getScriptPath <- function() {
     stop("can't determine script dir: more than one '--file' argument detected")
   return(script.dir)
 }
-script.dir <- getScriptPath()
-wd.old <- getwd()
-setwd(script.dir)
-source("renv/activate.R")
-setwd(wd.old)
+# R packages are installed into the normal R library by pisces_dependencies
+# (site/user library), so no renv project activation is needed here. The old
+# pinned renv 0.12.3 activation isolated .libPaths on newer R versions and hid
+# the installed packages.
 suppressMessages(library(tximport))
 suppressMessages(library(docopt))
 args <- docopt("PISCES summary expression matrix and differential expression
