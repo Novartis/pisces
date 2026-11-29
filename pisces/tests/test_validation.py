@@ -59,6 +59,11 @@ def test_select_samples_quick_subset(analysis_dir):
     assert {sample['genotype'] for sample in samples} == {
         'Wildtype', 'D538G', 'Y537S'}
 
+    small = prepare.select_samples(metadata_exp, metadata_full, quick=True,
+                                   quick_count=2)
+    assert len(small) == 4
+    assert {sample['genotype'] for sample in small} == {'Wildtype', 'D538G'}
+
 
 def test_parse_ena_fastqs():
     tsv = (

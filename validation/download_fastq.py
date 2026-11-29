@@ -68,7 +68,7 @@ def download(url, destination, chunks=4, max_bytes=None):
         print('%s already complete' % destination)
         return
 
-    if chunks == 1 or target < 8 * 1024 * 1024 or accept_ranges != 'bytes':
+    if target < 8 * 1024 * 1024 or accept_ranges != 'bytes':
         with urllib.request.urlopen(url, timeout=180) as response:
             with open(destination, 'wb') as handle:
                 remaining = target
