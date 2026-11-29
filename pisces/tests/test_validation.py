@@ -221,3 +221,10 @@ def test_r_dependencies_are_installed_not_hydrated():
         text = handle.read()
     assert 'renv::install(packages)' in text
     assert 'renv::hydrate(packages' not in text
+
+
+def test_r_script_does_not_activate_stale_renv():
+    with open(os.path.join(REPO_ROOT, 'pisces', 'R',
+                           'make_expression_matrix.R')) as handle:
+        text = handle.read()
+    assert 'source("renv/activate.R")' not in text
