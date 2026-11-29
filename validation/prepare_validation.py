@@ -162,6 +162,12 @@ def write_outputs(samples, work_dir, manuscript_dir, container_work_dir):
                         'infer_dialect': True,
                         'gtf_name_tag': 'gene_name',
                         'gtf_type_tag': 'gene_type',
+                        # Gene/transcript-only index: intronic/intergenic
+                        # transcript models are unnecessary for DE and
+                        # fingerprint validation and make the index
+                        # genome-scale (hours to build).
+                        'unprocessed_transcripts': False,
+                        'intergenes': False,
                     },
                 }
             },

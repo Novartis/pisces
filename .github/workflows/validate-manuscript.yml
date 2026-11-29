@@ -27,7 +27,7 @@ jobs:
     env:
       IMAGE: ${{ inputs.image }}
       WORK: ${{ github.workspace }}/work
-      INDEX_CACHE_KEY: pisces-index-gencode-basic-v32-hg38-v1
+      INDEX_CACHE_KEY: pisces-index-gencode-basic-v32-hg38-geniconly-v2
     steps:
       - name: Checkout
         uses: actions/checkout@v4
