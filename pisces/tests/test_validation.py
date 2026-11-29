@@ -156,3 +156,11 @@ def test_compare_de_returns_fail_for_no_overlap(tmp_path):
     metrics = compare.compare_de(str(generated), str(published))
     assert metrics['merged_genes'] == 0
     assert metrics['pass'] is False
+
+
+def test_download_split_range():
+    download = _load('download_fastq')
+    assert download.split_range(10, 4) == [(0, 2), (3, 5), (6, 8), (9, 9)]
+    assert download.split_range(10, 2) == [(0, 4), (5, 9)]
+    assert download.split_range(3, 4) == [(0, 0), (1, 1), (2, 2)]
+    assert download.split_range(10, 1) == [(0, 9)]

@@ -52,6 +52,10 @@ gh workflow run "Validate manuscript experiment (reduced)" \
   --ref <branch>
 ```
 
+Downloads use `validation/download_fastq.py`, which splits each ENA file into
+four concurrent HTTP range requests (a single ENA connection is rate-limited
+to ~1.5 MB/s on GitHub runners).
+
 ## Running the pieces locally
 
 `prepare_validation.py` needs only the Python standard library; the pipeline
