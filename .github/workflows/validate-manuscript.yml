@@ -19,6 +19,14 @@ on:
         description: 'Only run the 8 DE samples (skip the T-47D fingerprint samples)'
         type: boolean
         default: false
+      quick:
+        description: 'Vehicle-only 6-sample DE subset (fast mode)'
+        type: boolean
+        default: false
+      design:
+        description: 'DESeq2 design formula'
+        required: false
+        default: '~Treatment + Genotype'
       max_bytes:
         description: 'Download only this many leading bytes per FASTQ (0 = full files)'
         required: false
@@ -43,6 +51,8 @@ jobs:
       MAX_BYTES: ${{ inputs.max_bytes }}
       READS: ${{ inputs.reads }}
       DE_ONLY: ${{ inputs.de_only }}
+      QUICK: ${{ inputs.quick }}
+      DESIGN: ${{ inputs.design }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -67,6 +77,7 @@ jobs:
         run: |
           extra=()
           if [ "$DE_ONLY" = "true" ]; then extra+=(--de-only); fi
+          if [ "$QUICK" = "true" ]; then extra+=(--quick); fi
           python3 validation/prepare_validation.py \
             --manuscript-dir docsource/analysis \
             --work-dir "$WORK" \
@@ -112,7 +123,7 @@ jobs:
                 python3 validation/download_fastq.py \
                   --url "$url" \
                   --dest "$WORK/fastq/$sample.R$mate.partial.gz" \
-                  --chunks 4 --max-bytes "$MAX_BYTES"
+                  --chunks 1 --max-bytes "$MAX_BYTES"
                 python3 validation/trim_fastq.py \
                   --input "$WORK/fastq/$sample.R$mate.partial.gz" \
                   --output "$WORK/fastq/$sample.R$mate.fastq.gz" \
@@ -154,7 +165,7 @@ jobs:
             -i gencode_basic -n validation_matrix \
             -m /work/metadata_de.csv \
             -r Genotype -b Treatment -c Vehicle \
-            -d "~Treatment + Genotype" \
+            -d "$DESIGN" \
             -f /work/contrasts_de.csv
 
       - name: Compare with manuscript results

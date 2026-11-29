@@ -26,6 +26,13 @@ DE_GROUPS = {
     ('Estrogen', 'Wildtype'): ['GSM2392618', 'GSM2392619'],
     ('Estrogen', 'D538G'): ['GSM2392626', 'GSM2392627'],
 }
+# Fast mode: vehicle-only, three genotypes, two replicates each. Enough for
+# the published D538G/Y537S-vs-Wildtype contrasts and much smaller to download.
+QUICK_GROUPS = {
+    ('Vehicle', 'Wildtype'): ['GSM2392606', 'GSM2392607'],
+    ('Vehicle', 'D538G'): ['GSM2392614', 'GSM2392615'],
+    ('Vehicle', 'Y537S'): ['GSM2392610', 'GSM2392611'],
+}
 # T-47D libraries: same experiment, different cell line, used for fingerprinting
 # only (not part of the DE design).
 FINGERPRINT_SAMPLES = ['GSM2392582', 'GSM2392583']
@@ -43,13 +50,14 @@ def read_csv(path):
         return list(csv.DictReader(handle))
 
 
-def select_samples(metadata_exp, metadata_full):
+def select_samples(metadata_exp, metadata_full, quick=False):
     """Return the DE and fingerprint samples as dicts."""
     exp_by_id = {row['SampleID']: row for row in metadata_exp}
     full_by_id = {row['SampleID']: row for row in metadata_full}
 
+    groups = QUICK_GROUPS if quick else DE_GROUPS
     samples = []
-    for (treatment, genotype), sample_ids in DE_GROUPS.items():
+    for (treatment, genotype), sample_ids in groups.items():
         for sample_id in sample_ids:
             row = exp_by_id[sample_id]
             samples.append({
@@ -59,7 +67,7 @@ def select_samples(metadata_exp, metadata_full):
                 'treatment': treatment,
                 'genotype': genotype,
             })
-    for sample_id in FINGERPRINT_SAMPLES:
+    for sample_id in ([] if quick else FINGERPRINT_SAMPLES):
         row = full_by_id[sample_id]
         samples.append({
             'sample_id': sample_id,
@@ -98,7 +106,8 @@ def fetch_ena_fastqs(sra, timeout=90):
     return parse_ena_fastqs(text)
 
 
-def write_outputs(samples, work_dir, manuscript_dir, container_work_dir):
+def write_outputs(samples, work_dir, manuscript_dir, container_work_dir,
+                  quick=False):
     os.makedirs(work_dir, exist_ok=True)
     os.makedirs(os.path.join(work_dir, 'runs'), exist_ok=True)
 
@@ -141,10 +150,14 @@ def write_outputs(samples, work_dir, manuscript_dir, container_work_dir):
             ])
 
     # The R script reads contrasts without a header.
+    contrasts = [('Genotype', 'D538G', 'Wildtype')]
+    if quick:
+        contrasts.append(('Genotype', 'Y537S', 'Wildtype'))
     with open(os.path.join(work_dir, 'contrasts_de.csv'), 'w',
               newline='') as handle:
         writer = csv.writer(handle)
-        writer.writerow(['Genotype', 'D538G', 'Wildtype'])
+        for contrast in contrasts:
+            writer.writerow(contrast)
 
     config = {
         'human': {
@@ -179,12 +192,16 @@ def write_outputs(samples, work_dir, manuscript_dir, container_work_dir):
     manifest = {
         'experiment': 'SRP093386',
         'manuscript_dir': manuscript_dir,
+        'quick': quick,
         'de_samples': [sample['sample_id'] for sample in de_samples],
         'fingerprint_only_samples': [sample['sample_id'] for sample in samples
                                      if sample['role'] != 'de'],
-        'contrast': {'factor': 'Genotype', 'experimental': 'D538G',
-                     'control': 'Wildtype'},
-        'design': '~Treatment + Genotype',
+        'contrasts': [
+            {'factor': factor, 'experimental': experimental,
+             'control': control}
+            for factor, experimental, control in contrasts
+        ],
+        'design': '~Genotype' if quick else '~Treatment + Genotype',
     }
     with open(os.path.join(work_dir, 'manifest.json'), 'w') as handle:
         json.dump(manifest, handle, indent=2)
@@ -203,13 +220,15 @@ def main(argv=None):
                         help='do not query ENA (offline/testing)')
     parser.add_argument('--de-only', action='store_true',
                         help='omit the fingerprint-only T-47D samples')
+    parser.add_argument('--quick', action='store_true',
+                        help='vehicle-only 6-sample DE subset (fast mode)')
     args = parser.parse_args(argv)
 
     metadata_exp = read_csv(os.path.join(args.manuscript_dir,
                                          'metadata_exp.csv'))
     metadata_full = read_csv(os.path.join(args.manuscript_dir,
                                           'metadata.csv'))
-    samples = select_samples(metadata_exp, metadata_full)
+    samples = select_samples(metadata_exp, metadata_full, quick=args.quick)
     if args.de_only:
         samples = [sample for sample in samples if sample['role'] == 'de']
 
@@ -224,7 +243,7 @@ def main(argv=None):
             sample['layout'] = layout
 
     manifest = write_outputs(samples, args.work_dir, args.manuscript_dir,
-                             args.container_work_dir)
+                             args.container_work_dir, quick=args.quick)
     print(json.dumps(manifest, indent=2))
     if not args.skip_ena:
         total = sum(sample.get('bytes1', 0) + sample.get('bytes2', 0)

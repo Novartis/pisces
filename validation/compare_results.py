@@ -104,13 +104,13 @@ def compare_fingerprints(generated, manuscript, mcf7_ids, t47d_ids):
     return metrics
 
 
-def load_deseq(path, contrast='D538G vs Wildtype'):
+def load_deseq(path, experimental='D538G', control='Wildtype'):
     frame = pd.read_csv(path, sep='\t')
     for column in ('Contrast', 'gene_id', 'log2fc'):
         if column not in frame.columns:
             raise ValueError('%s is missing column %s' % (path, column))
-    mask = (frame['Contrast'].astype(str).str.contains('D538G')
-            & frame['Contrast'].astype(str).str.contains('Wildtype'))
+    mask = (frame['Contrast'].astype(str).str.contains(experimental)
+            & frame['Contrast'].astype(str).str.contains(control))
     frame = frame[mask].copy()
     frame['ensg'] = frame['gene_id'].astype(str).str.split('.').str[0]
     return frame
@@ -134,8 +134,9 @@ def load_published_de(path):
     return out.dropna(subset=['published_log2fc'])
 
 
-def compare_de(generated_tidy, published_table):
-    generated = load_deseq(generated_tidy)
+def compare_de(generated_tidy, published_table, experimental='D538G',
+               control='Wildtype'):
+    generated = load_deseq(generated_tidy, experimental, control)
     published = load_published_de(published_table)
     merged = generated.merge(published, on='ensg', how='inner')
     if merged.empty:
@@ -226,13 +227,21 @@ def main(argv=None):
         fingerprint_metrics = {'pass': True, 'skipped': True}
 
     deseq_path = find_deseq_file(args.work_dir)
-    de_metrics = compare_de(
-        deseq_path,
-        os.path.join(args.manuscript_dir,
-                     'bahreini_tableS4_MCF7_D538GvsWT.csv'))
+    contrasts = manifest.get('contrasts') or [
+        {'factor': 'Genotype', 'experimental': 'D538G',
+         'control': 'Wildtype'}]
+    de_results = []
+    for contrast in contrasts:
+        experimental = contrast['experimental']
+        table = 'bahreini_tableS4_MCF7_%svsWT.csv' % experimental
+        de_results.append((contrast, compare_de(
+            deseq_path, os.path.join(args.manuscript_dir, table),
+            experimental, contrast['control'])))
 
     missing = check_outputs(args.work_dir, manifest)
-    overall = fingerprint_metrics['pass'] and de_metrics['pass'] and not missing
+    overall = (fingerprint_metrics['pass']
+               and all(metrics['pass'] for _, metrics in de_results)
+               and not missing)
 
     lines = [
         '# Reduced manuscript validation (SRP093386)',
@@ -266,22 +275,27 @@ def main(argv=None):
                 FINGERPRINT_MIN_SEPARATION),
             '',
         ]
+    for contrast, de_metrics in de_results:
+        lines += [
+            '## Differential expression (%s vs %s)' % (
+                contrast['experimental'], contrast['control']),
+            '',
+            '| metric | value |',
+            '|---|---|',
+        ]
+        for key in ('generated_genes', 'published_genes', 'merged_genes',
+                    'rank_correlation_all', 'rank_correlation_significant',
+                    'significant_published_genes', 'sign_concordance', 'pass'):
+            lines.append('| %s | %s |' % (key, format_metric(
+                de_metrics.get(key))))
+        lines += [
+            '',
+            'Thresholds: merged genes >= %d, rank correlation (published '
+            'significant genes) >= %.2f, sign concordance >= %.2f.' % (
+                DE_MIN_MERGED, DE_MIN_RANK_CORR, DE_MIN_SIGN_CONCORDANCE),
+            '',
+        ]
     lines += [
-        '## Differential expression (D538G vs Wildtype)',
-        '',
-        '| metric | value |',
-        '|---|---|',
-    ]
-    for key in ('generated_genes', 'published_genes', 'merged_genes',
-                'rank_correlation_all', 'rank_correlation_significant',
-                'significant_published_genes', 'sign_concordance', 'pass'):
-        lines.append('| %s | %s |' % (key, format_metric(de_metrics.get(key))))
-    lines += [
-        '',
-        'Thresholds: merged genes >= %d, rank correlation (published '
-        'significant genes) >= %.2f, sign concordance >= %.2f.' % (
-            DE_MIN_MERGED, DE_MIN_RANK_CORR, DE_MIN_SIGN_CONCORDANCE),
-        '',
         '## Missing pipeline outputs',
         '',
     ]

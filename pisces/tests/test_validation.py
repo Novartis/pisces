@@ -47,6 +47,19 @@ def test_select_samples_uses_balanced_design(analysis_dir):
     assert all(sample['sra'].startswith('SRR') for sample in samples)
 
 
+def test_select_samples_quick_subset(analysis_dir):
+    metadata_exp = prepare.read_csv(os.path.join(str(analysis_dir),
+                                                 'metadata_exp.csv'))
+    metadata_full = prepare.read_csv(os.path.join(str(analysis_dir),
+                                                  'metadata.csv'))
+    samples = prepare.select_samples(metadata_exp, metadata_full, quick=True)
+    assert len(samples) == 6
+    assert all(sample['role'] == 'de' for sample in samples)
+    assert all(sample['treatment'] == 'Vehicle' for sample in samples)
+    assert {sample['genotype'] for sample in samples} == {
+        'Wildtype', 'D538G', 'Y537S'}
+
+
 def test_parse_ena_fastqs():
     tsv = (
         'run_accession\tfastq_ftp\tfastq_bytes\tlibrary_layout\n'
