@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>PISCES: a package for rapid quantitation and quality control of large scale mRNA-seq datasets &#8212; PISCES 0.1.5.5.dev64 documentation</title>
+    <title>PISCES: a package for rapid quantitation and quality control of large scale mRNA-seq datasets &#8212; PISCES 0.1.5.5.dev66 documentation</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/basic.css?v=b08954a9" />
     <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=27fed22d" />
     <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
-    <script src="_static/documentation_options.js?v=b21b8cc1"></script>
+    <script src="_static/documentation_options.js?v=219b82b2"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <link rel="index" title="Index" href="genindex.html" />
@@ -500,7 +500,9 @@ to transcripts <span class="bibtex-citation" id="id12">[<a class="reference inte
 type parameters (strand-specific, read pairs, and read pair orientation) are
 inferred from input FASTQ files. Salmon is run with default parameters as well
 as specifying
-<code class="docutils literal notranslate"><span class="pre">--seqBias</span></code>, <code class="docutils literal notranslate"><span class="pre">--gcBias</span></code>, and <code class="docutils literal notranslate"><span class="pre">--useVBOpt</span></code>. The <code class="docutils literal notranslate"><span class="pre">pisces</span>
+<code class="docutils literal notranslate"><span class="pre">--seqBias</span></code>, <code class="docutils literal notranslate"><span class="pre">--gcBias</span></code>, <code class="docutils literal notranslate"><span class="pre">--validateMappings</span></code>, and <code class="docutils literal notranslate"><span class="pre">--dumpEq</span></code>. Bias
+correction can be disabled with <code class="docutils literal notranslate"><span class="pre">--no-seq-bias</span></code>/<code class="docutils literal notranslate"><span class="pre">--no-gc-bias</span></code>, and extra
+salmon arguments can be supplied with <code class="docutils literal notranslate"><span class="pre">-s/--salmon-args</span></code>. The <code class="docutils literal notranslate"><span class="pre">pisces</span>
 <span class="pre">summarize-expression</span></code> subcommand
 aggregates transcriptomic counts and TPM estimates for multiple samples and
 summarizes these

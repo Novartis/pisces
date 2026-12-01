@@ -309,7 +309,9 @@ to transcripts :cite:`srivastava2020alignment`. PISCES includes Salmon version
 type parameters (strand-specific, read pairs, and read pair orientation) are
 inferred from input FASTQ files. Salmon is run with default parameters as well
 as specifying 
-``--seqBias``, ``--gcBias``, and ``--useVBOpt``. The ``pisces
+``--seqBias``, ``--gcBias``, ``--validateMappings``, and ``--dumpEq``. Bias
+correction can be disabled with ``--no-seq-bias``/``--no-gc-bias``, and extra
+salmon arguments can be supplied with ``-s/--salmon-args``. The ``pisces
 summarize-expression`` subcommand 
 aggregates transcriptomic counts and TPM estimates for multiple samples and
 summarizes these 
