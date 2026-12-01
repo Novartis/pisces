@@ -230,3 +230,30 @@ def test_install_salmon_selects_platform_url(monkeypatch, tmp_path, system,
 
     extracted = tmp_path / 'redist' / 'salmon' / 'bin' / 'salmon'
     assert extracted.read_bytes() == b'#!/bin/sh\necho fake salmon\n'
+
+
+def test_format_salmon_command_salmon_args_and_bias_toggles(fake_salmon_binary):
+    command = pisces.format_salmon_command(
+        'ISF', 4, '/indexes/human', '/out', ['/reads/r1.fq.gz'],
+        ['/reads/r2.fq.gz'], '/data', False,
+        salmon_args='--numBootstraps 20 --fldMean 250',
+        seq_bias=False, gc_bias=False, dump_eq=False)
+    tokens = shlex.split(command)
+
+    assert '--numBootstraps' in tokens
+    assert tokens[tokens.index('--numBootstraps') + 1] == '20'
+    assert '--fldMean' in tokens
+    assert '--seqBias' not in tokens
+    assert '--gcBias' not in tokens
+    assert '--dumpEq' not in tokens
+    assert '--validateMappings' in tokens
+
+
+def test_format_salmon_command_salmon_args_accepts_list(fake_salmon_binary):
+    command = pisces.format_salmon_command(
+        'ISF', 4, '/indexes/human', '/out', ['/reads/r1.fq.gz'],
+        ['/reads/r2.fq.gz'], '/data', False,
+        salmon_args=['--numGibbsSamples', '20'])
+    tokens = shlex.split(command)
+
+    assert tokens[-2:] == ['--numGibbsSamples', '20']

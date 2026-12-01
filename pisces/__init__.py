@@ -245,7 +245,8 @@ def fingerprint_sample(args, fastq_1, fastq_2, data_dir, output_dir,
 
 
 def run_salmon(fastq_1, fastq_2, index_dir_path, threads, libtype, output_dir,
-               data_dir, index_name, make_bam):
+               data_dir, index_name, make_bam, salmon_args=None, seq_bias=True,
+               gc_bias=True, dump_eq=True):
     import shutil
 
     if os.path.exists(os.path.join(output_dir, 'salmon', index_name)):
@@ -273,7 +274,11 @@ def run_salmon(fastq_1, fastq_2, index_dir_path, threads, libtype, output_dir,
             fastq_1,
             fastq_2,
             data_dir,
-            make_bam),
+            make_bam,
+            salmon_args=salmon_args,
+            seq_bias=seq_bias,
+            gc_bias=gc_bias,
+            dump_eq=dump_eq),
         shell=True,
         stderr=PIPE)
     for line in p.stderr:
@@ -312,22 +317,38 @@ def find_salmon_binary(data_dir):
 
 
 def format_salmon_command(libtype, threads, index, output_dir, read1, read2,
-                          data_dir, make_bam):
+                          data_dir, make_bam, salmon_args=None, seq_bias=True,
+                          gc_bias=True, dump_eq=True):
+    import shlex
+
     salmon_bin = find_salmon_binary(data_dir)
+    extra_flags = []
+    if seq_bias:
+        extra_flags.append('--seqBias')
+    if gc_bias:
+        extra_flags.append('--gcBias')
+    extra_flags.append('--validateMappings')
+    if dump_eq:
+        extra_flags.append('--dumpEq')
     if read2:
         cmd = [
             salmon_bin, '--no-version-check', 'quant', '-q',
             '--index', index, '--libType', libtype, '--mates1', ' '.join(read1),
             '--mates2', ' '.join(read2), '--output', output_dir, '--threads',
-            str(threads), '--seqBias', '--gcBias', '--validateMappings', '--dumpEq'
-        ]
+            str(threads),
+        ] + extra_flags
     elif not read2:
         cmd = [
             salmon_bin, '--no-version-check', 'quant', '-q',
             '--index', index, '--libType', libtype, '-r', ' '.join(read1), '--output',
-            output_dir, '--threads',
-            str(threads), '--seqBias', '--gcBias', '--validateMappings', '--dumpEq'
-        ]
+            output_dir, '--threads', str(threads),
+        ] + extra_flags
+    if salmon_args:
+        if isinstance(salmon_args, str):
+            tokens = shlex.split(salmon_args)
+        else:
+            tokens = [str(token) for token in salmon_args]
+        cmd.extend(shlex.quote(token) for token in tokens)
     if make_bam:
         import shlex
         cmd.extend(

@@ -77,6 +77,22 @@ expression estimantes (counts and TPM) into separate output tables for each spec
 transcript and gene expression were estimated independently. This method ensures that sequence reads which map ambiguously 
 between similar transcripts will be assigned to the most likely transcript during quantification.
 
+Salmon is invoked with ``--seqBias``, ``--gcBias``, ``--validateMappings`` and
+``--dumpEq`` by default. Bias correction improves quantification but is
+substantially slower and more memory-hungry, especially on small inputs or a
+single thread; use ``--no-seq-bias``, ``--no-gc-bias`` and/or ``--no-dump-eq``
+for quick or resource-constrained runs. Additional ``salmon quant`` arguments
+can be passed verbatim with ``-s/--salmon-args`` (shell-quoted):
+
+.. code:: shell
+
+    $ pisces run -fq1 lane1_R1.fastq.gz -fq2 lane1_R2.fastq.gz \
+                 -s "--numBootstraps 20 --fldMean 250"
+
+    # fast test run without bias correction or equivalence classes
+    $ pisces run -fq1 lane1_R1.fastq.gz -fq2 lane1_R2.fastq.gz \
+                 --no-seq-bias --no-gc-bias --no-dump-eq
+
 .. _submit_example:
 
 pisces submit

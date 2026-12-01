@@ -182,9 +182,13 @@ def run(args, unknown_args):
                         salmon_idx_dir, args.config))
             else:
                 logging.info("Running salmon with index %s", index)
-                pisces.run_salmon(fq1, fq2, salmon_idx_dir, args.threads,
-                                  libtype, output_dir, data_dir, index,
-                                  args.make_bam)
+                pisces.run_salmon(
+                    fq1, fq2, salmon_idx_dir, args.threads,
+                    libtype, output_dir, data_dir, index, args.make_bam,
+                    salmon_args=args.salmon_args,
+                    seq_bias=not args.no_seq_bias,
+                    gc_bias=not args.no_gc_bias,
+                    dump_eq=not args.no_dump_eq)
 
     if not args.no_fastqp:
         p1.join()

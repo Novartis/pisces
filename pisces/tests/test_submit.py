@@ -298,3 +298,22 @@ def test_submit_local_accepts_open_metadata_handle(tmp_path, monkeypatch):
     summarize = (tmp_path / '.pisces' / 'pisces_summarize.sh').read_text()
     assert '-m %s' % metadata_path in summarize
     assert 'TextIOWrapper' not in summarize
+
+
+def test_create_job_scripts_forwards_salmon_args(tmp_path):
+    config = _write_config(tmp_path)
+    metadata_path = _write_metadata(
+        tmp_path,
+        'SampleID,Directory,Fastq1,Fastq2',
+        ['S1,%s,a_R1.fastq.gz,a_R2.fastq.gz' % (tmp_path / 'run1')])
+    dataframe = pd.read_csv(metadata_path)
+
+    results = _create(tmp_path, dataframe, config, metadata_path,
+                      unknown_args=['-s', '--numBootstraps 20',
+                                    '--no-gc-bias'])
+    script_path, run_args, run_unknown_args = results[0]
+    script = _read(script_path)
+    assert '--numBootstraps 20' in script
+    assert run_args.salmon_args == '--numBootstraps 20'
+    assert run_args.no_gc_bias is True
+    assert run_unknown_args == []
